@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - 'AGENTS.md'
+      - 'CLAUDE.md'
+      - 'README.md'
+      - '.github/workflows/**'
   workflow_dispatch:
 
 # Publicacao continua automatica, mas cancela revisoes ultrapassadas.
