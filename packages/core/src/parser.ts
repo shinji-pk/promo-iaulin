@@ -93,8 +93,9 @@ function extractShipping(text: string): boolean {
   for (const match of text.matchAll(/\b(?:frete\s+(?:gr[aá]tis|gratuito)|envio\s+(?:gr[aá]tis|gratuito)|sem\s+(?:custo\s+de\s+)?frete\b(?!\s+(?:gr[aá]tis|gratuito)\b))\b/gi)) {
     if (negatedBefore(text, match.index)) continue;
     const after = normalize(text.slice(match.index + match[0].length, match.index + match[0].length + 65));
-    // “Frete grátis acima de R$199” is conditional; the parser cannot establish eligibility.
-    if (/^\s*(?:nao|indisponivel|apenas|somente|para|acima|a partir|em compras|com|se\b|nas compras|a depender|sujeito)/.test(after)
+    // A condition on the same advertised benefit is not evidence of free shipping for everyone.
+    // Examples: only in the app, on the first order, or after joining a club.
+    if (/^\s*[:!–—-]?\s*(?:nao\b|indisponivel\b|apenas\b|somente\b|so\b|exclusiv[oa]\b|para\b|acima\b|a partir\b|em (?:compras|pedidos)\b|nas compras\b|com\b|se\b|a depender\b|sujeito\b|mediante\b|na primeira compra\b|no (?:app|aplicativo|clube|programa)\b|pelo (?:app|aplicativo)\b|via (?:app|aplicativo)\b)/.test(after)
       && !/^\s*para\s+tod[oa](?:\s+[oa])?\s+(?:brasil|pais|territorio nacional)\b/.test(after)) continue;
     return true;
   }
@@ -105,8 +106,13 @@ function extractDiscount(text: string, price: number | null, previousPrice: numb
   if (price !== null && previousPrice !== null && previousPrice > price) return Math.round((1 - price / previousPrice) * 100);
   const values: number[] = [];
   for (const match of text.matchAll(/\b(\d{1,3}(?:[.,]\d+)?)\s*%\s*(?:de\s+desconto|off\b|desconto\b)/gi)) {
-    const before = normalize(text.slice(Math.max(0, match.index - 55), match.index));
-    if (negatedBefore(text, match.index) || /(?:\bate|\bmais de|\bcupom(?:\s+de)?|\bganhe(?:\s+ate)?)\s*$/.test(before)) continue;
+    const before = normalize(text.slice(Math.max(0, match.index - 80), match.index));
+    const after = normalize(text.slice(match.index + match[0].length, match.index + match[0].length + 100));
+    // Eligibility cannot be inferred from the message: never promote a conditional
+    // percentage as an unconditional discount. Keep the source text for review.
+    const conditionedBefore = /(?:\b(?:com|mediante)\s+(?:o\s+)?cupom(?:\s+[a-z0-9_-]+)?\s*[:=-]?\s*|\b(?:apenas|somente|exclusiv[oa])\s+(?:no|na|para|com)\s+[a-z0-9_-]+(?:\s+[a-z0-9_-]+){0,2}\s*[:=-]?\s*)$/.test(before);
+    const conditionedAfter = /^\s*(?:[,;:–—-]\s*)?(?:(?:apenas|somente|exclusiv[oa])\s+(?:no|na|para|com)\b|(?:no|pelo)\s+app\b|(?:via|pelo)\s+aplicativo\b|(?:com|mediante)\s+(?:o\s+)?cupom\b|(?:na|a)\s+(?:primeira|segunda)\s+(?:compra|unidade)\b|(?:para|a)\s+(?:novos?\s+(?:clientes?|usuarios?|assinantes?)|assinantes?|membros?\b)|(?:acima|a partir)\s+de\b|(?:em\s+)?compras?\s+(?:acima|a partir)\s+de\b|(?:no|com)\s+cartao\b|sujeit[oa]\s+a\b)/.test(after);
+    if (negatedBefore(text, match.index) || /(?:\bate|\bmais de|\bcupom(?:\s+de)?|\bganhe(?:\s+ate)?)\s*$/.test(before) || conditionedBefore || conditionedAfter) continue;
     const amount = Number(match[1].replace(',', '.'));
     if (amount > 0 && amount < 100) values.push(amount);
   }
